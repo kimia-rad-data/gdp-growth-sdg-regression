@@ -41,3 +41,5 @@ United Nations Sustainable Development Goal indicator data from the [UN SDG Data
 ## My Contribution
 
 This was a collaborative group project. My direct contribution included the final presentation; I also contributed to the shared coding, modelling work, and reporting across the project.
+
+> Note: `Model-Building-v2.Rmd` loads a shared course package list (49 packages); only the main packages above are required for the analysis itself. Install any missing package if execution stops on a `library()` call.
