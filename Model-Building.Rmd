@@ -1,0 +1,552 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+```{r setup,include=FALSE}
+library(aod)
+library(binom)
+library(car)
+library(collapsibleTree)
+library(dbplyr)
+library(dplyr)
+library(Ecdat)
+library(EnvStats)
+library(faraway)
+library(ggformula)
+library(ggplot2)
+library(ggpubr)
+library(gmodels)
+library(gridExtra)
+library(htmltools)
+library(ISLR)
+library(knitr)
+library(lawstat)
+library(leaps)
+library(lmtest)
+library(MASS)
+library(markdown)
+library(mctest)
+library(mosaic)
+library(mdsr)
+library(mosaicData)
+#library(nycflights13)
+library(nycflights23)
+library(olsrr)
+#library(plyr)
+library(purrr)
+library(plotly)
+library(resampledata)
+library(rmarkdown)
+library(rpart)
+library(rlang)
+library(rpart.plot)
+library(rvest)
+library(SDaA)
+library(shiny)
+library(stringi)
+library(tibble)
+library(tidyr)
+library(tidyselect)
+library(tinytex)
+library(yaml)
+library(shiny)
+library(aod)
+library(ROCR)
+library(pROC)
+library(GGally)
+library(mctest)
+library(readxl)
+library(resampledata3)
+```
+
+```{r}
+Goal7_df = read.csv("Goal7.csv")
+head(Goal7_df)
+```
+
+```{r}
+Goal8_df = read.csv("Goal8.csv")
+head(Goal8_df)
+```
+```{r}
+Goal9_df = read.csv("Goal9.csv")
+head(Goal9_df)
+```
+```{r}
+Goal12_df = read.csv("Goal12.csv")
+head(Goal12_df)
+```
+
+
+Filtering out codes that are represent aggregations of countries and 
+Filtering for years 2015 or later
+```{r}
+excluded_geo_codes <- c(
+  1, 2, 5, 9, 11, 13, 14, 15, 17, 18, 19, 21, 29, 30, 34, 35,
+  39, 53, 54, 61, 62, 127, 135, 142, 143, 145, 150, 151, 154,
+  155, 158, 199, 202, 223, 419, 432, 485, 513, 514, 515, 518,
+  535, 543, 722, 738, 746, 747, 753, 921, 99035, 99036, 99037,
+  99038, 99039, 99040, 99049, 99050
+)
+
+Goal7_df_filtered <- Goal7_df %>%
+  filter(
+    (Indicator == "7.2.1" & SeriesCode == "EG_FEC_RNEW") |
+    (Indicator == "7.3.1" & SeriesCode == "EG_EGY_PRIM"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal8_df_filtered <- Goal8_df %>%
+  filter(
+    (Indicator == "8.1.1" & SeriesCode == "NY_GDP_PCAP") |
+    (Indicator == "8.3.1" & SeriesCode == "SL_ISV_IFEM_19ICLS") |
+    (Indicator == "8.5.2" & SeriesCode == "SL_TLF_UEM_19ICLS") |
+    (Indicator == "8.10.2" & SeriesCode == "FB_BNK_ACCSS"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal9_df_filtered <- Goal9_df %>%
+  filter(
+    (Indicator == "9.4.1" & SeriesCode == "EN_ATM_CO2") |
+    (Indicator == "9.5.2" & SeriesCode == "GB_POP_SCIERD") |
+    (Indicator == "9.b.1" & SeriesCode == "NV_IND_TECH"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal12_df_filtered <- Goal12_df %>%
+  filter(
+    (Indicator == "12.4.2" & SeriesCode == "EN_EWT_COLLPCAP") |
+    (Indicator == "12.5.1" & SeriesCode == "EN_MWT_RCYV") |
+    (Indicator == "12.c.1" & SeriesCode == "ER_FFS_CMPT_CD"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+```
+
+Converting series into columns for Goal 7
+```{r}
+Goal7_df_wide <- Goal7_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal7_df_wide)
+```
+
+Converting indicators to columns for Goal 8  
+```{r}
+Goal8_df_wide <- Goal8_df_filtered %>%
+  filter(
+    (Indicator=="8.1.1") |
+    (Indicator == "8.3.1" &
+       Age == "15+" &
+       Sex == "BOTHSEX" &
+       Activity == "TOTAL") |
+
+    (Indicator == "8.5.2" &
+       Age == "15+" &
+       Sex == "BOTHSEX") |
+
+    (Indicator == "8.10.2" &
+       Sex == "BOTHSEX" & 
+       Education.level == "_T" &
+       Location == "ALLAREA" &
+       Quantile == "_T"&
+       Age == "15+")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal8_df_wide)
+```
+
+Converting series into columns for Goal 9
+```{r}
+Goal9_df_wide <- Goal9_df_filtered %>%
+  filter(
+    (Indicator == "9.4.1" &
+       Activity == "TOTAL") | 
+    (Indicator == "9.5.2") |
+    (Indicator == "9.b.1")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal9_df_wide)
+```
+Converting series into columns for Goal 12
+```{r}
+Goal12_df_wide <- Goal12_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal12_df_wide)
+```
+```{r}
+
+SDG_combined <- Goal7_df_wide %>%
+  full_join(Goal8_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal9_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal12_df_wide, by = c("GeoAreaName",  "TimePeriod"))
+
+SDG_combined
+```
+
+Missing values for each column
+```{r}
+colSums(is.na(SDG_combined))
+```
+
+Filtering out columns with more than 60% missing values
+```{r}
+SDG_filtered <- SDG_combined %>%
+  select(where(~ mean(is.na(.)) <= 0.60))
+SDG_filtered
+```
+
+```{r}
+
+SDG_filtered <- SDG_filtered %>%
+  drop_na()
+SDG_filtered
+```
+
+## Full Additive Multi linear regression model  
+First we will start off with building the multi linear regression model including all the variables with no interaction or polynomial terms.  
+  
+With $Y_{i}$ = Annual growth rate of real GDP per capita (%)  
+and C = number of countries 
+Baseline country is Afghanistan as it is first alphabetically
+Building the model to estimate 
+$$ 
+Y_{i} = \beta_{0} + \beta_{1}X_{TimePeriod_{i}} + \beta_{2}X_{EG\_FEC\_RNEW_{i}} + \beta_{3} X_{EG\_EGY\_PRIM_{i}} \\+ \beta_{4}X_{EN\_ATM\_CO2_{i}} + \beta_{5}X_{NV\_IND\_TECH_{i}} + \beta_{6}X_{ER\_FFS\_CMPT\_CD_{i}} + \sum_{j=1}^{C-1}\beta_{i}GeoAreaName_{ji}+ \epsilon_{i}
+$$  
+```{r}
+length(unique(SDG_filtered$GeoAreaName))
+```
+114 unique countries in the dataset
+
+```{r}
+full_model = lm(NY_GDP_PCAP ~ (TimePeriod + EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD + GeoAreaName),data=SDG_filtered)
+```
+## Stepwise model selection to find best additive model  
+stepwise model selection using p_enter = 0.1 and p_remove = 0.3
+```{r}
+step_model = ols_step_both_p(full_model,p_enter=0.1,p_remove=0.3)
+```
+```{r}
+setdiff(names(coef(full_model)), names(coef(step_model$model)))
+```
+The stepwise model gets rid of "TimePeriod (reported year) and ER_FFS_CMPT_CD (fossil fuel subsidies)
+## Best subsets model selection
+```{r}
+best_subset_model = ols_step_best_subset(full_model)
+```
+
+```{r}
+rsquare = c((best_subset_model$metrics)$rsquare)
+AdjustedRsquare = c((best_subset_model$metrics)$adjr)
+cp_value = c((best_subset_model$metrics)$cp)
+AIC_value = c((best_subset_model$metrics)$aic)
+cbind(rsquare,AdjustedRsquare,cp_value,AIC_value)
+```  
+Model with 5 variables has the lowest AIC_value, highest AdjustedRsquare and lowest cp_value which is also closest to the number of predictors.  
+This is the same model as from stepwise model selection with TimePeriod and ER_FFS_CMPT_CD removed.  
+
+$$ 
+
+\begin{aligned}
+Y_i =\;& \beta_0
++ \beta_1 X_{EG\_FEC\_RNEW,i}
++ \beta_2 X_{EG\_EGY\_PRIM,i}\\
+&+ \beta_3 X_{EN\_ATM\_CO2,i}
++ \beta_4 X_{NV\_IND\_TECH,i}
++ \sum_{j=1}^{C-1}\beta_{j+4}Country_{ji}
++ \epsilon_i
+\end{aligned}
+
+$$  
+
+
+## Pair plot to check for polynomial relationships
+```{r}
+ggpairs(select(SDG_filtered,-GeoAreaName),lower=list(continuous="smooth_loess"),combo="facethist",discrete="facetbar",na="na")
+```
+
+Looking at the pairwise plots its not clear if there are polynomial relationships between the predictor variables and the response variable  
+NY_GDP_PCAP (annual real GDP growth)
+
+```{r}
+SDG_filtered %>%
+  select(
+    NY_GDP_PCAP,
+    TimePeriod,
+    EG_FEC_RNEW,
+    EG_EGY_PRIM,
+    EN_ATM_CO2,
+    NV_IND_TECH,
+    ER_FFS_CMPT_CD
+  ) %>%
+  pivot_longer(
+    cols = -NY_GDP_PCAP,
+    names_to = "Predictor",
+    values_to = "Value"
+  ) %>%
+  ggplot(aes(x = Value, y = NY_GDP_PCAP)) +
+  geom_point(alpha = 0.4) +
+  geom_smooth(method = "loess", colour = "red", se = FALSE) +
+  facet_wrap(~Predictor, scales = "free_x") +
+  theme_minimal()
+```
+There might be a polynomial relationship with ER_FFS_CMPT_CD or EN_ATM_CO2.  
+
+model with ER_FFS_CMPT_CD^2 polynomial term  
+```{r}
+poly_model = lm(NY_GDP_PCAP ~ (TimePeriod + EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + GeoAreaName),data=SDG_filtered)
+```
+The polynomial term is statistically significant  
+t-value:  -1.996  P-value = 0.046283  
+Adjusted R-squared:  0.1306 and Residual standard error: 3.998
+
+Trying with ER_FFS_CMPT_CD^3 polynomial term  
+```{r}
+poly_model2 = lm(NY_GDP_PCAP ~ (TimePeriod + EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(ER_FFS_CMPT_CD^3)+ GeoAreaName),data=SDG_filtered)
+```
+The polynomial terms are both not statistically significant  
+I(ER_FFS_CMPT_CD^2)                                   t-value: -1.231 P-value: 0.218651  
+I(ER_FFS_CMPT_CD^3)                                   t-value: 0.881 P-value: 0.378346  
+Adjusted R-squared:  0.1304  and  Residual standard error: 3.999  
+adjusted R-squared decreasing from the previous model and residual standard error increases.  
+ER_FFS_CMPT_CD^3 should not be included.  
+  
+Trying with ER_FFS_CMPT_CD^2 polynomial term  and EN_ATM_CO2^2 polynomial term
+```{r}
+poly_model3 = lm(NY_GDP_PCAP ~ (TimePeriod + EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName),data=SDG_filtered)
+```
+I(ER_FFS_CMPT_CD^2)                                    t-value: -1.966 P-value: 0.049648  
+I(EN_ATM_CO2^2)                                        t-value: -2.064 P-value: 0.039336 
+Adjusted R-squared:  0.1345               Residual standard error: 3.989
+Both a higher adjusted r-squared and lower residual standard error than polynomial model 1 with only ER_FFS_CMPT_CD^2.  
+
+Trying with ER_FFS_CMPT_CD^2 polynomial term  and EN_ATOM_CO2^3 polynomial term
+```{r}
+poly_model4 = lm(NY_GDP_PCAP ~ (TimePeriod + EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ I(EN_ATM_CO2^3) +GeoAreaName),data=SDG_filtered)
+```
+I(ER_FFS_CMPT_CD^2)                                    t-value:  -1.933 P-value: 0.053568  
+I(EN_ATM_CO2^2)                                        t-value:  -2.072 P-value: 0.038581   
+I(EN_ATM_CO2^3)                                        t-value:   1.605 P-value: 0.109016 
+Adjusted R-squared:  0.1364             Residual standard error: 3.985  
+The adjusted r-squared is higher and the residual standard error is lower than the previous polynomial model.  
+But the EN_ATM_CO2^3 has a P-value = 0.109016, making it statistically insignificant.  
+ER_ATM_CO2^3 should not be included.  
+
+The final polynomial model is polynomial model 3  
+We'll drop TimePeriod as it is statistically insignificant which was during the analysis of the additive models.  
+ER_FFS_CMPT_CD was found statistically insignificant from the additive models but its after adding its polynomial term.  
+The variable was found to be statistically significant.  
+```{r}
+final_poly_model= lm(NY_GDP_PCAP ~ ( EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName),data=SDG_filtered)
+```
+
+$$ 
+
+\begin{aligned}
+Y_i =\;& \beta_0
++ \beta_1 X_{EG\_FEC\_RNEW,i}
++ \beta_2 X_{EG\_EGY\_PRIM,i}\\
+&+ \beta_3 X_{EN\_ATM\_CO2,i}
++ \beta_4 X_{NV\_IND\_TECH,i}
++ \beta_5 X_{ER\_FFS\_CMPT\_CD,i}\\
+&+ \beta_6 X_{ER\_FFS\_CMPT\_CD,i}^{2}
++ \beta_7 X_{EN\_ATM\_CO2,i}^{2}\\
+&+ \sum_{j=1}^{C-1}\beta_{j+7} Country_{ji}
++ \epsilon_i
+\end{aligned}
+
+$$  
+
+## Full Interaction model  
+From the final polynomial model we will find which interaction terms are statistically significant  
+```{r}
+int_model= lm(NY_GDP_PCAP ~ ( EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName)^2,data=SDG_filtered)
+```
+
+Printing summary of all interaction terms with P-value < 0.1 (include P-values in "gray area" (0.05 to 0.1))
+```{r}
+# Extract coefficient results
+results <- as.data.frame(coef(summary(int_model)))
+
+results$Variable <- rownames(results)
+
+# Keep only significant interaction terms
+significant_interactions <- results[
+  grepl(":", results$Variable) &
+    results$`Pr(>|t|)` < 0.1,
+]
+
+# Extract the predictor and country
+significant_interactions$Predictor <- sub(
+  ":.*", "", significant_interactions$Variable
+)
+
+significant_interactions$Country <- sub(
+  ".*GeoAreaName", "",
+  significant_interactions$Variable
+)
+
+# Group countries by predictor
+
+summary_interactions <- significant_interactions %>%
+  group_by(Predictor) %>%
+  summarise(
+    Countries = paste(Country, collapse = ", "),
+    .groups = "drop"
+  )
+
+```
+```{r}
+options(width = 1000)
+
+print(summary_interactions, width = Inf)
+```
+## Interation Model 2  
+
+If there is an interaction with a predictor and any country we'll include the interaction term with the whole variable GeoAreaName.  
+Building interaction model 
+```{r}
+int_model2= lm(NY_GDP_PCAP ~ ( EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName + 
+      EG_FEC_RNEW:NV_IND_TECH +
+    EG_FEC_RNEW:GeoAreaName +
+    EN_ATM_CO2:GeoAreaName +
+    I(EN_ATM_CO2^2):GeoAreaName +
+    I(ER_FFS_CMPT_CD^2):GeoAreaName +
+    NV_IND_TECH:GeoAreaName),data=SDG_filtered)
+```  
+Adjusted R-squared:  0.4519   and    Residual standard error: 3.174
+Printing summary of all interaction terms with P-value < 0.1 (include P-values in "gray area" (0.05 to 0.1))  
+```{r}
+# Extract coefficient results
+results <- as.data.frame(coef(summary(int_model2)))
+
+results$Variable <- rownames(results)
+
+# Keep only significant interaction terms
+significant_interactions <- results[
+  grepl(":", results$Variable) &
+    results$`Pr(>|t|)` < 0.1,
+]
+
+# Extract the predictor and country
+significant_interactions$Predictor <- sub(
+  ":.*", "", significant_interactions$Variable
+)
+
+significant_interactions$Country <- sub(
+  ".*GeoAreaName", "",
+  significant_interactions$Variable
+)
+
+# Group countries by predictor
+
+summary_interactions2 <- significant_interactions %>%
+  group_by(Predictor) %>%
+  summarise(
+    Countries = paste(Country, collapse = ", "),
+    .groups = "drop"
+  )
+
+```
+```{r}
+print(summary_interactions2)
+```
+These variables: EG_FEC_RNEW,EN_ATM_CO2,I(EN_ATM_CO2^2),I(ER_FFS_CMPT_CD^2),NV_IND_TECH are  
+the only variables that have significant interaction terms with GeoAreaName.  
+There are no other significant terms.  
+## Interaction Model 3  
+```{r}
+int_model3= lm(NY_GDP_PCAP ~ ( EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName + 
+    EG_FEC_RNEW:GeoAreaName +
+    EN_ATM_CO2:GeoAreaName +
+    I(EN_ATM_CO2^2):GeoAreaName +
+    I(ER_FFS_CMPT_CD^2):GeoAreaName +
+    NV_IND_TECH:GeoAreaName),data=SDG_filtered)
+```
+
+Adjusted R-squared:  0.4532   and    Residual standard error: 3.171  
+Larger Adjusted R-squared than interaction model 2 (still smaller than full interaction model).  
+Smaller Residual standard error than interaction model 2 (still larger than full interaction model).  
+
+Comparing reduced interaction model (interaction model 3) with full interaction model  
+with partial F-test.  
+$H_{0}$: $\beta_{i}$ = 0 (for i predictors removed) the removed predictors have no significance  
+$H_{A}$: $\beta_{i}$ $\ne$ 0 the removed predictors are statistically significant.  
+
+```{r}
+anova(int_model3,int_model)
+```
+With P-value = 0.1923 > 0.05, this means that $H_{0}$ cannot be rejected, we conclude that the removed predictors have no statistical significance in the model.  
+Then interaction model 3 (reduced model) does not remove any statistically significant terms so it selected as the best interaction model.  
+
+
+
+
+
+
+
+$$ 
+
+\begin{aligned}
+Y_i =\;& \beta_0
++ \beta_1 X_{EG\_FEC\_RNEW,i}
++ \beta_2 X_{EG\_EGY\_PRIM,i}\\
+&+ \beta_3 X_{EN\_ATM\_CO2,i}
++ \beta_4 X_{NV\_IND\_TECH,i}
++ \beta_5 X_{ER\_FFS\_CMPT\_CD,i}\\
+&+ \beta_6 X_{EN\_ATM\_CO2,i}^{2}
++ \beta_7 X_{ER\_FFS\_CMPT\_CD,i}^{2}\\
+&+ \sum_{j=1}^{C-1}\beta_{j+7}Country_{ji}\\
+&+ \beta_8(X_{EG\_FEC\_RNEW,i}\times X_{NV\_IND\_TECH,i})\\
+&+ \sum_{j=1}^{C-1}\beta_{j+8}(X_{EG\_FEC\_RNEW,i}\times Country_{ji})\\
+&+ \sum_{j=1}^{C-1}\beta_{j+C+7}(X_{EN\_ATM\_CO2,i}\times Country_{ji})\\
+&+ \sum_{j=1}^{C-1}\beta_{j+2C+6}(X_{EN\_ATM\_CO2,i}^{2}\times Country_{ji})\\
+&+ \sum_{j=1}^{C-1}\beta_{j+3C+5}(X_{ER\_FFS\_CMPT\_CD,i}^{2}\times Country_{ji})\\
+&+ \sum_{j=1}^{C-1}\beta_{j+4C+4}(X_{NV\_IND\_TECH,i}\times Country_{ji})\\
+&+ \epsilon_i
+\end{aligned}
+
+$$  
+
+Full model F test  
+$H_{0}$: $\beta_{1}$ = $\beta_{2}$ = $\beta_{3}$ = ... =$\beta_{p}$ = 0  (Annual Gdp growth rate does not depend on any of the predictors)  
+$H_{A}$: At least one $\beta_{i}$ $\ne$ 0  (Annual Gdp growth rate does depend on any of at least one of the predictors)  
+
+F-statistic: 2.145 on 614 and 234 DF,  p-value: 2.508e-11  
+P-value: 0.00000000002508 < 0.05, can reject $H_{0}$ confirming Annual Gdp growth rate does depend on any of at least one of the predictors.  
+
+
+
+
+
+
+
+

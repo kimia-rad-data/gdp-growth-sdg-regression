@@ -1,0 +1,467 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+```{r setup,include=FALSE}
+library(aod)
+library(binom)
+library(car)
+library(collapsibleTree)
+library(dbplyr)
+library(dplyr)
+library(Ecdat)
+library(EnvStats)
+library(faraway)
+library(ggformula)
+library(ggplot2)
+library(ggpubr)
+library(gmodels)
+library(gridExtra)
+library(htmltools)
+library(ISLR)
+library(knitr)
+library(lawstat)
+library(leaps)
+library(lmtest)
+library(MASS)
+library(markdown)
+library(mctest)
+library(mosaic)
+library(mdsr)
+library(mosaicData)
+#library(nycflights13)
+library(nycflights23)
+library(olsrr)
+#library(plyr)
+library(purrr)
+library(plotly)
+library(resampledata)
+library(rmarkdown)
+library(rpart)
+library(rlang)
+library(rpart.plot)
+library(rvest)
+library(SDaA)
+library(shiny)
+library(stringi)
+library(tibble)
+library(tidyr)
+library(tidyselect)
+library(tinytex)
+library(yaml)
+library(shiny)
+library(aod)
+library(ROCR)
+library(pROC)
+library(GGally)
+library(mctest)
+library(readxl)
+library(resampledata3)
+```
+
+```{r}
+Goal7_df = read.csv("Goal7.csv")
+head(Goal7_df)
+```
+
+```{r}
+Goal8_df = read.csv("Goal8.csv")
+head(Goal8_df)
+```
+```{r}
+Goal9_df = read.csv("Goal9.csv")
+head(Goal9_df)
+```
+```{r}
+Goal12_df = read.csv("Goal12.csv")
+head(Goal12_df)
+```
+
+
+Filtering out codes that are represent aggregations of countries and 
+Filtering for years 2015 or later
+```{r}
+excluded_geo_codes <- c(
+  1, 2, 5, 9, 11, 13, 14, 15, 17, 18, 19, 21, 29, 30, 34, 35,
+  39, 53, 54, 61, 62, 127, 135, 142, 143, 145, 150, 151, 154,
+  155, 158, 199, 202, 223, 419, 432, 485, 513, 514, 515, 518,
+  535, 543, 722, 738, 746, 747, 753, 921, 99035, 99036, 99037,
+  99038, 99039, 99040, 99049, 99050
+)
+
+Goal7_df_filtered <- Goal7_df %>%
+  filter(
+    (Indicator == "7.2.1" & SeriesCode == "EG_FEC_RNEW") |
+    (Indicator == "7.3.1" & SeriesCode == "EG_EGY_PRIM"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal8_df_filtered <- Goal8_df %>%
+  filter(
+    (Indicator == "8.1.1" & SeriesCode == "NY_GDP_PCAP") |
+    (Indicator == "8.3.1" & SeriesCode == "SL_ISV_IFEM_19ICLS") |
+    (Indicator == "8.5.2" & SeriesCode == "SL_TLF_UEM_19ICLS") |
+    (Indicator == "8.10.2" & SeriesCode == "FB_BNK_ACCSS"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal9_df_filtered <- Goal9_df %>%
+  filter(
+    (Indicator == "9.4.1" & SeriesCode == "EN_ATM_CO2") |
+    (Indicator == "9.5.2" & SeriesCode == "GB_POP_SCIERD") |
+    (Indicator == "9.b.1" & SeriesCode == "NV_IND_TECH"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal12_df_filtered <- Goal12_df %>%
+  filter(
+    (Indicator == "12.4.2" & SeriesCode == "EN_EWT_COLLPCAP") |
+    (Indicator == "12.5.1" & SeriesCode == "EN_MWT_RCYV") |
+    (Indicator == "12.c.1" & SeriesCode == "ER_FFS_CMPT_CD"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+```
+
+Converting series into columns for Goal 7
+```{r}
+Goal7_df_wide <- Goal7_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal7_df_wide)
+```
+
+Converting indicators to columns for Goal 8  
+```{r}
+Goal8_df_wide <- Goal8_df_filtered %>%
+  filter(
+    (Indicator=="8.1.1") |
+    (Indicator == "8.3.1" &
+       Age == "15+" &
+       Sex == "BOTHSEX" &
+       Activity == "TOTAL") |
+
+    (Indicator == "8.5.2" &
+       Age == "15+" &
+       Sex == "BOTHSEX") |
+
+    (Indicator == "8.10.2" &
+       Sex == "BOTHSEX" & 
+       Education.level == "_T" &
+       Location == "ALLAREA" &
+       Quantile == "_T"&
+       Age == "15+")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal8_df_wide)
+```
+
+Converting series into columns for Goal 9
+```{r}
+Goal9_df_wide <- Goal9_df_filtered %>%
+  filter(
+    (Indicator == "9.4.1" &
+       Activity == "TOTAL") | 
+    (Indicator == "9.5.2") |
+    (Indicator == "9.b.1")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal9_df_wide)
+```
+Converting series into columns for Goal 12
+```{r}
+Goal12_df_wide <- Goal12_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal12_df_wide)
+```
+```{r}
+
+SDG_combined <- Goal7_df_wide %>%
+  full_join(Goal8_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal9_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal12_df_wide, by = c("GeoAreaName",  "TimePeriod"))
+
+SDG_combined
+```
+
+Missing values for each column
+```{r}
+colSums(is.na(SDG_combined))
+```
+
+Filtering out columns with more than 60% missing values
+```{r}
+SDG_filtered <- SDG_combined %>%
+  select(where(~ mean(is.na(.)) <= 0.60))
+SDG_filtered
+```
+
+```{r}
+
+SDG_filtered <- SDG_filtered %>%
+  drop_na()
+SDG_filtered
+```
+
+
+```{r}
+int_model2= lm(NY_GDP_PCAP ~ ( EG_FEC_RNEW + EG_EGY_PRIM + EN_ATM_CO2 + 
+                                 NV_IND_TECH + ER_FFS_CMPT_CD +I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ GeoAreaName + 
+      EG_FEC_RNEW*NV_IND_TECH +
+    EG_FEC_RNEW*GeoAreaName +
+    EG_EGY_PRIM * GeoAreaName + 
+    EN_ATM_CO2*GeoAreaName +
+    ER_FFS_CMPT_CD *GeoAreaName+
+    I(EN_ATM_CO2^2)*GeoAreaName +
+    I(ER_FFS_CMPT_CD^2)*GeoAreaName +
+    NV_IND_TECH*GeoAreaName),data=SDG_filtered)
+```
+
+## Linearity Assumption  
+Plotting residuals vs fitted values  
+```{r}
+plot(int_model2,which=1)
+```
+Generally box shaped, doesn't appear to be a non-linear relationship.  
+  
+ 
+## Independence Assumption  
+```{r}
+ggplot(SDG_filtered,aes(x=TimePeriod,y=residuals(int_model2))) + geom_point(col="blue")+ labs(
+    title = "Residuals vs. Time",
+    x = "Year",
+    y = "Residuals"
+  ) +
+  geom_hline(yintercept=0,col="red",linetype="dashed")
+```
+
+For 2020, the residuals are mostly negative which indicates that the model overpredicts  
+annual GDP growth on average. Conversely, 2021 has residuals that are slightly higher on average than the other years indicating the model underpredicts annual GDP growth during this year.  
+For the rest of the remaining years, the residuals have around the same range.  
+  
+The COVID-19 pandemic caused significant economic disruptions in 2020 and 2021 which is why the model might have issues predicting during this time period.  
+  
+
+## Homoscedasticity  
+```{r}
+ggplot(int_model2,aes(x=.fitted,y=.resid))+geom_point(col="blue",size=2)+
+  xlab("Fitted Values") + ylab("Residuals")+
+  geom_hline(col="red",yintercept=0,linetype="dashed")+  
+  ggtitle("Plot of Fitted Values to Residuals")
+```
+Applying Breusch-Pagan Test
+Statistical hypothesis  
+$H_{0}$: Homoscedasticity holds, $\sigma^2_{1}$ = $\sigma^2_{2}$ = ... = $\sigma^2_{n}$ (the variance in the response Y is the same for all predictor variables)  
+$H_{A}$: Homoscedasticity does not hold, at least one $\sigma^2_{i}$ is not equal (the variance in the response Y is not the same for all predictor variables)  
+
+
+Applying the test using bptest function  
+```{r}
+bptest(int_model2)  
+```   
+P-value = 0.9999 which is > 0.05, Meaning $H_{0}$ cannot be rejected, concluding that the  
+homoscedasticity holds.  
+
+  
+## Normality Assumption  
+```{r}
+ggplot(SDG_filtered,aes(sample=int_model2$residuals))+stat_qq(col="blue")+stat_qq_line(col="red")+ 
+ggtitle("Normal Q-Q Plot of residuals")
+```  
+Initially from the plot it does not appear that the residuals are normally distributed.  
+Large skews on the left and right.  
+  
+Shapiro-Wilk Test
+```{r}
+shapiro.test(residuals(int_model2))
+```
+$H_{0}$: The residual data is normally distributed  
+$H_{A}$: The residual data is **not** normally distributed    
+  
+With P-value < 0.00000000000000022, can reject $H_{0}$ concluding that the residual data is not normally distributed.  
+  
+## Multicollinearity  
+```{r}
+ggpairs(select(SDG_filtered,-GeoAreaName,-TimePeriod),lower=list(continuous="smooth_loess"),combo="facethist",discrete="facetbar",na="na")
+```
+Likely a non-linear relationship between NV_IND_TECH and EN_ATM_CO2 and between  
+EG_EGY_PRIM and EG_FEC_RNEW  
+Possibly between ER_FFS_CMPT_CD and EN_ATM_CO2  
+  
+
+
+Testing multicollinearity with model that does not include GeoAreaName (categorical variable)  
+```{r}
+vif_model <- lm(NY_GDP_PCAP ~ EG_FEC_RNEW + EG_EGY_PRIM +
+                  EN_ATM_CO2 + NV_IND_TECH + ER_FFS_CMPT_CD +
+                  I(ER_FFS_CMPT_CD^2) + I(EN_ATM_CO2^2)+ EG_FEC_RNEW*NV_IND_TECH,
+                data = SDG_filtered)
+
+```
+
+```{r}
+imcdiag(vif_model,method="VIF")
+```
+  
+Does not appear to be multicollinearity, the higher VIF values for EN_ATM_CO2 and ER_FFS_CMPT_CD can be explained by the inclusion of their polynomial terms.   
+  
+Checking VIF again but centering values with polynomial terms (subtracting by mean)  
+```{r}
+# Centering the variables
+SDG_filtered$CO2_c <- scale(
+  SDG_filtered$EN_ATM_CO2,
+  center = TRUE, scale = FALSE
+)
+
+SDG_filtered$FFS_c <- scale(
+  SDG_filtered$ER_FFS_CMPT_CD,
+  center = TRUE, scale = FALSE
+)
+
+vif_model2 <- lm(
+  NY_GDP_PCAP ~ EG_FEC_RNEW + EG_EGY_PRIM +
+    CO2_c + NV_IND_TECH + FFS_c +
+    I(FFS_c^2) + I(CO2_c^2) + EG_FEC_RNEW*NV_IND_TECH,
+  data = SDG_filtered
+)
+
+
+imcdiag(vif_model2, method = "VIF")
+```
+
+  
+## Outliers  
+```{r}
+plot(int_model2,which=5)
+```
+Does appear to have a large amount of  points with Cook's distance  0.5  
+Finding points with leverage > 3p/n  
+```{r}
+lev=hatvalues(int_model2)
+p = length(coef(int_model2))
+n = nrow(SDG_filtered)
+outlier3p = lev[lev>(3*p/n)]
+print(outlier3p)
+```
+
+No outliers with leverage > 3p/n  
+  
+Measuring cook's distance
+```{r}
+cooks <- cooks.distance(int_model2)
+
+influential <- SDG_filtered[!is.na(cooks) & cooks > 1, ]
+influential
+```
+
+
+```{r}
+influential_df = influential %>%
+  select(GeoAreaName, TimePeriod, NY_GDP_PCAP)
+influential_df <- influential_df %>%
+  arrange(desc(NY_GDP_PCAP))
+influential_df
+```
+
+
+
+
+Influential observations with large decreases  
+Ukraine	(2022):	-23.1%
+Peru (2020): -12.0%
+Ecuador (2020): -10.3%
+Argentina (2020): -10.3%
+Mexico	(2020): -9.1%  
+
+Influential observations with large increases  
+Ukraine	(2023):	14.8%		
+Colombia	(2021):	9.6	%	
+Saudi Arabia	(2022):	9.1%		
+Portugal	(2022):	6.7	%	
+Panama	(2023):	6.0%
+ 
+```{r}
+
+SDG_no_influential <- SDG_filtered %>%
+  anti_join(
+    influential %>%
+      select(GeoAreaName, TimePeriod),
+    by = c("GeoAreaName", "TimePeriod")
+  )
+```
+
+
+   
+Model without influential observations  
+```{r}
+model_without_influential <- lm(
+  formula(int_model2),
+  data = SDG_no_influential
+)
+```
+Adjusted R-squared:  0.7079   and    Residual standard error: 2.261  
+
+This has a larger adjusted R-squared (0.7079 vs 0.5629) and smaller residual standard error  (2.261 vs 2.835)  
+The model without influential observations is a better fit model.  
+
+```{r}
+bptest(model_without_influential)
+```
+Still satisfies heteroscedasticity
+```{r}
+shapiro.test(residuals(model_without_influential))
+```
+Residuals are still not normally distributed.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

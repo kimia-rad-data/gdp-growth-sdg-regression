@@ -1,0 +1,267 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+```{r setup,include=FALSE}
+library(aod)
+library(binom)
+library(car)
+library(collapsibleTree)
+library(dbplyr)
+library(dplyr)
+library(Ecdat)
+library(EnvStats)
+library(faraway)
+library(ggformula)
+library(ggplot2)
+library(ggpubr)
+library(gmodels)
+library(gridExtra)
+library(htmltools)
+library(ISLR)
+library(knitr)
+library(lawstat)
+library(leaps)
+library(lmtest)
+library(MASS)
+library(markdown)
+library(mctest)
+library(mosaic)
+library(mdsr)
+library(mosaicData)
+#library(nycflights13)
+library(nycflights23)
+library(olsrr)
+#library(plyr)
+library(purrr)
+library(plotly)
+library(resampledata)
+library(rmarkdown)
+library(rpart)
+library(rlang)
+library(rpart.plot)
+library(rvest)
+library(SDaA)
+library(shiny)
+library(stringi)
+library(tibble)
+library(tidyr)
+library(tidyselect)
+library(tinytex)
+library(yaml)
+library(shiny)
+library(aod)
+library(ROCR)
+library(pROC)
+library(GGally)
+library(mctest)
+library(readxl)
+library(resampledata3)
+```
+
+```{r}
+Goal7_df = read.csv("Goal7.csv")
+head(Goal7_df)
+```
+
+```{r}
+Goal8_df = read.csv("Goal8.csv")
+head(Goal8_df)
+```
+```{r}
+Goal9_df = read.csv("Goal9.csv")
+head(Goal9_df)
+```
+```{r}
+Goal12_df = read.csv("Goal12.csv")
+head(Goal12_df)
+```
+
+
+Filtering out codes that are represent aggregations of countries and 
+Filtering for years 2015 or later
+```{r}
+excluded_geo_codes <- c(
+  1, 2, 5, 9, 11, 13, 14, 15, 17, 18, 19, 21, 29, 30, 34, 35,
+  39, 53, 54, 61, 62, 127, 135, 142, 143, 145, 150, 151, 154,
+  155, 158, 199, 202, 223, 419, 432, 485, 513, 514, 515, 518,
+  535, 543, 722, 738, 746, 747, 753, 921, 99035, 99036, 99037,
+  99038, 99039, 99040, 99049, 99050
+)
+
+Goal7_df_filtered <- Goal7_df %>%
+  filter(
+    (Indicator == "7.2.1" & SeriesCode == "EG_FEC_RNEW") |
+    (Indicator == "7.3.1" & SeriesCode == "EG_EGY_PRIM"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal8_df_filtered <- Goal8_df %>%
+  filter(
+    (Indicator == "8.1.1" & SeriesCode == "NY_GDP_PCAP") |
+    (Indicator == "8.3.1" & SeriesCode == "SL_ISV_IFEM_19ICLS") |
+    (Indicator == "8.5.2" & SeriesCode == "SL_TLF_UEM_19ICLS") |
+    (Indicator == "8.10.2" & SeriesCode == "FB_BNK_ACCSS"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal9_df_filtered <- Goal9_df %>%
+  filter(
+    (Indicator == "9.4.1" & SeriesCode == "EN_ATM_CO2") |
+    (Indicator == "9.5.2" & SeriesCode == "GB_POP_SCIERD") |
+    (Indicator == "9.b.1" & SeriesCode == "NV_IND_TECH"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+Goal12_df_filtered <- Goal12_df %>%
+  filter(
+    (Indicator == "12.4.2" & SeriesCode == "EN_EWT_COLLPCAP") |
+    (Indicator == "12.5.1" & SeriesCode == "EN_MWT_RCYV") |
+    (Indicator == "12.c.1" & SeriesCode == "ER_FFS_CMPT_CD"),
+    TimePeriod >= 2015,
+    !GeoAreaCode %in% excluded_geo_codes
+  )
+
+```
+
+Converting series into columns for Goal 7
+```{r}
+Goal7_df_wide <- Goal7_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal7_df_wide)
+```
+
+Converting indicators to columns for Goal 8  
+```{r}
+Goal8_df_wide <- Goal8_df_filtered %>%
+  filter(
+    (Indicator=="8.1.1") |
+    (Indicator == "8.3.1" &
+       Age == "15+" &
+       Sex == "BOTHSEX" &
+       Activity == "TOTAL") |
+
+    (Indicator == "8.5.2" &
+       Age == "15+" &
+       Sex == "BOTHSEX") |
+
+    (Indicator == "8.10.2" &
+       Sex == "BOTHSEX" & 
+       Education.level == "_T" &
+       Location == "ALLAREA" &
+       Quantile == "_T"&
+       Age == "15+")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal8_df_wide)
+```
+
+Converting series into columns for Goal 9
+```{r}
+Goal9_df_wide <- Goal9_df_filtered %>%
+  filter(
+    (Indicator == "9.4.1" &
+       Activity == "TOTAL") | 
+    (Indicator == "9.5.2") |
+    (Indicator == "9.b.1")
+  ) %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal9_df_wide)
+```
+Converting series into columns for Goal 12
+```{r}
+Goal12_df_wide <- Goal12_df_filtered %>%
+  select(GeoAreaName, TimePeriod, SeriesCode, Value) %>%
+  pivot_wider(
+    names_from = SeriesCode,
+    values_from = Value
+  )
+head(Goal12_df_wide)
+```
+```{r}
+
+SDG_combined <- Goal7_df_wide %>%
+  full_join(Goal8_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal9_df_wide, by = c("GeoAreaName",  "TimePeriod")) %>%
+  full_join(Goal12_df_wide, by = c("GeoAreaName",  "TimePeriod"))
+
+SDG_combined
+```
+
+Missing values for each column
+```{r}
+colSums(is.na(SDG_combined))
+```
+
+Filtering out columns with more than 60% missing values
+```{r}
+SDG_filtered <- SDG_combined %>%
+  select(where(~ mean(is.na(.)) <= 0.60))
+SDG_filtered
+```
+
+```{r}
+
+SDG_filtered <- SDG_filtered %>%
+  drop_na()
+SDG_filtered
+```
+
+
+# HP's Proposition
+
+1. Examine the assumptions for regression: linearity, independence, equal variance, normality, multicollinearity, & outliers (check Nov 3 notes)
+  * `GGally` package and `ggpairs` to check for polynomial features
+  * Independence assumption -- we're using **time-series** data, we don't have time to change, I think we just need to follow through and state the limitation. **Check for residuals vs. time?**
+  * Box-cox transformation if necessary? (deals with heteroscedasticity & normal distribution)
+  
+2. Backwards selection -- if we're checking for interactions and adding polynomial terms, we need to add them in the model in dependence order; foundation things first (ie, additive terms before interaction terms and polynomial terms [which have to be in order of exponent]). We can then use backwards selection in `olsr` package to trim down the model for us
+  * Comparative f-test using `anova(reduced_model, full_model)` to validate the variables we select
+  * To add a bunch of polynomial terms to test: `poly(feature_name, largest_exponent_integer, raw = T)`. Maybe do this after interactive terms?
+
+3. Visualizations -- potentially:
+  * Assumption plots
+  * Plotly interaction term plots? (screenshot or looping video/gif)
+  * A grid-like plot that shows the relationship between a subset (or all) variables like `ggpairs` but not necessarily `ggpairs`
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
